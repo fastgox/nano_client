@@ -7,13 +7,13 @@
 
 TcpConnection::TcpConnection() 
     : socket_(std::make_unique<TcpSocket>()) {
-    std::cout << "🔗 TCP连接模块初始化完成" << std::endl;
+    std::cout << "TCP连接模块初始化完成" << std::endl;
 }
 
 TcpConnection::~TcpConnection() {
     stopNetworkThread();
     disconnect();
-    std::cout << "🔗 TCP连接模块已销毁" << std::endl;
+    std::cout << "TCP连接模块已销毁" << std::endl;
 }
 
 bool TcpConnection::connect(const std::string& host, uint16_t port) {
@@ -49,10 +49,11 @@ bool TcpConnection::connect(const std::string& host, uint16_t port) {
     bool result = socket_->connect(host, port);
     if (result) {
         connected_ = true;
+        handshakeCompleted_ = false;
         
         // 执行nano协议握手
         if (!performHandshake()) {
-            std::cerr << "❌ nano协议握手失败" << std::endl;
+            std::cerr << "nano协议握手失败" << std::endl;
             disconnect();
             return false;
         }
@@ -76,6 +77,13 @@ bool TcpConnection::sendData(const std::vector<uint8_t>& data) {
     if (!connected_) {
         if (onError_) {
             onError_("未连接到服务器");
+        }
+        return false;
+    }
+    
+    if (!handshakeCompleted_) {
+        if (onError_) {
+            onError_("nano协议握手未完成，不能发送数据");
         }
         return false;
     }
@@ -146,9 +154,19 @@ void TcpConnection::processMessageBuffer() {
         std::vector<uint8_t> fullPackage(messageBuffer_.begin(), 
                                         messageBuffer_.begin() + packageSize);
         
-        // 通知上层处理消息
-        if (onData_) {
-            onData_(fullPackage);
+        // 特殊处理握手响应
+        if (!handshakeCompleted_) {
+            if (type == protocol::PackageType::HANDSHAKE) {
+                // 服务器的握手响应也是HANDSHAKE类型(0x01)
+                handleHandshakeResponse(fullPackage);
+            } else {
+                std::cout << "⚠️ 握手未完成，收到意外消息类型: " << static_cast<int>(type) << " (期望HANDSHAKE=" << static_cast<int>(protocol::PackageType::HANDSHAKE) << ")" << std::endl;
+            }
+        } else {
+            // 只有握手完成后才向上层传递消息
+            if (onData_) {
+                onData_(fullPackage);
+            }
         }
         
         // 从缓冲区移除已处理的数据
@@ -164,21 +182,40 @@ bool TcpConnection::performHandshake() {
     // 发送握手包
     auto handshakePacket = protocol::ProtocolHandler::encodeHandshake();
     if (!handshakePacket) {
-        std::cerr << "❌ 握手包编码失败: " << handshakePacket.error() << std::endl;
+        std::cerr << "握手包编码失败: " << handshakePacket.error() << std::endl;
         return false;
     }
     
     if (!socket_->send(handshakePacket.value())) {
-        std::cerr << "❌ 发送握手包失败" << std::endl;
+        std::cerr << "发送握手包失败" << std::endl;
         return false;
     }
     
     std::cout << "✅ 握手包已发送，等待服务器响应..." << std::endl;
     
-    // 在实际实现中，这里应该等待和处理服务器的握手响应
-    // 为了简化，这里假设握手成功
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    // 等待握手完成（最多等待5秒）
+    auto startTime = std::chrono::steady_clock::now();
+    const auto timeout = std::chrono::seconds(5);
     
+    // 启动接收来处理握手响应
+    socket_->startReceiving();
+    
+    while (!handshakeCompleted_) {
+        auto currentTime = std::chrono::steady_clock::now();
+        if (currentTime - startTime > timeout) {
+            std::cerr << "握手超时" << std::endl;
+            return false;
+        }
+        
+        if (!connected_) {
+            std::cerr << "连接已断开" << std::endl;
+            return false;
+        }
+        
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    
+    std::cout << "nano协议握手成功!" << std::endl;
     return true;
 }
 
@@ -191,5 +228,48 @@ void TcpConnection::sendHeartbeat() {
     if (heartbeatPacket) {
         socket_->send(heartbeatPacket.value());
         std::cout << "💓 心跳包已发送" << std::endl;
+    }
+}
+
+bool TcpConnection::isHandshakeCompleted() const noexcept {
+    return handshakeCompleted_;
+}
+
+void TcpConnection::handleHandshakeResponse(const std::vector<uint8_t>& data) {
+    std::cout << "📥 收到服务器握手响应，解析中..." << std::endl;
+    
+    // 解析握手响应包
+    auto packageResult = protocol::ProtocolHandler::decodeFullPackage(data);
+    if (!packageResult) {
+        std::cerr << "握手响应解析失败: " << packageResult.error() << std::endl;
+        return;
+    }
+    
+    const auto& response = packageResult.value();
+    
+    // 检查是否是服务器的握手响应包(类型0x01)
+    if (response.contains("packageType") && 
+        response["packageType"] == static_cast<int>(protocol::PackageType::HANDSHAKE)) {
+        
+        std::cout << "✅ 服务器握手响应已接收，发送握手ACK..." << std::endl;
+        
+        // 发送客户端握手ACK (类型0x02)
+        auto handshakeAck = protocol::ProtocolHandler::encodeHandshakeAck();
+        if (!handshakeAck) {
+            std::cerr << "握手ACK编码失败: " << handshakeAck.error() << std::endl;
+            return;
+        }
+        
+        if (!socket_->send(handshakeAck.value())) {
+            std::cerr << "发送握手ACK失败" << std::endl;
+            return;
+        }
+        
+        std::cout << "📤 握手ACK已发送" << std::endl;
+        handshakeCompleted_ = true;
+        std::cout << "✅ nano协议握手完成!" << std::endl;
+        
+    } else {
+        std::cerr << "⚠️ 收到意外的握手响应类型: " << response.dump() << std::endl;
     }
 }

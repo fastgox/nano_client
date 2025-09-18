@@ -3,11 +3,11 @@
 #include <iostream>
 
 MessageHandler::MessageHandler() {
-    std::cout << "📨 消息处理器初始化完成" << std::endl;
+    std::cout << "消息处理器初始化完成" << std::endl;
 }
 
 MessageHandler::~MessageHandler() {
-    std::cout << "📨 消息处理器已销毁" << std::endl;
+    std::cout << "消息处理器已销毁" << std::endl;
 }
 
 void MessageHandler::handleMessage(const std::vector<uint8_t>& data) {
@@ -24,7 +24,7 @@ void MessageHandler::handleMessage(const std::vector<uint8_t>& data) {
             handlePush("response", message);
         }
     } catch (const json::exception& e) {
-        std::cerr << "❌ JSON解析失败: " << e.what() << std::endl;
+        std::cerr << "JSON解析失败: " << e.what() << std::endl;
         if (onError_) {
             onError_("JSON解析失败: " + std::string(e.what()));
         }

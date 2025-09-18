@@ -3,15 +3,15 @@
 #include <chrono>
 
 NanoClient::NanoClient() {
-    std::cout << "🎮 FastGox Nano客户端初始化开始..." << std::endl;
+    std::cout << "FastGox Nano客户端初始化开始..." << std::endl;
     initializeModules();
-    std::cout << "🎮 FastGox Nano客户端初始化完成" << std::endl;
+    std::cout << "FastGox Nano客户端初始化完成" << std::endl;
 }
 
 NanoClient::~NanoClient() {
     stop();
     disconnect();
-    std::cout << "🎮 FastGox Nano客户端已销毁" << std::endl;
+    std::cout << "FastGox Nano客户端已销毁" << std::endl;
 }
 
 void NanoClient::initializeModules() {
@@ -24,7 +24,7 @@ void NanoClient::initializeModules() {
         messageHandler_->handleMessage(data);
     });
     
-    std::cout << "📦 nano协议底层模块初始化完成" << std::endl;
+    std::cout << "nano协议底层模块初始化完成" << std::endl;
 }
 
 // ============ 连接管理 ============
@@ -68,17 +68,17 @@ void NanoClient::removePushHandler(const std::string& route) {
 // ============ 客户端生命周期 ============
 void NanoClient::run() {
     if (!isConnected()) {
-        std::cerr << "❌ 客户端未连接，无法启动" << std::endl;
+        std::cerr << "客户端未连接，无法启动" << std::endl;
         return;
     }
     
     connection_->startNetworkThread();
-    std::cout << "🚀 客户端已启动" << std::endl;
+    std::cout << "客户端已启动" << std::endl;
 }
 
 void NanoClient::stop() {
     connection_->stopNetworkThread();
-    std::cout << "🛑 客户端已停止" << std::endl;
+    std::cout << "客户端已停止" << std::endl;
 }
 
 // ============ 内部方法 ============

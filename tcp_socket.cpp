@@ -1,6 +1,7 @@
 #include "tcp_socket.h"
 #include <iostream>
 #include <cstring>
+#include <vector>
 
 #ifdef _WIN32
 std::atomic<int> TcpSocket::wsaInitCount_{0};
@@ -62,7 +63,7 @@ void TcpSocket::initializeWinsock() {
         WSADATA wsaData;
         int result = WSAStartup(MAKEWORD(2, 2), &wsaData);
         if (result != 0) {
-            std::cerr << "❌ WSAStartup failed: " << result << std::endl;
+            std::cerr << "WSAStartup failed: " << result << std::endl;
         }
     }
 #endif
@@ -81,7 +82,7 @@ bool TcpSocket::connect(const std::string& host, uint16_t port) {
         return true;
     }
     
-    std::cout << "🔗 连接服务器: " << host << ":" << port << std::endl;
+    std::cout << "连接服务器: " << host << ":" << port << std::endl;
     
     // 创建socket
     socket_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -181,7 +182,7 @@ bool TcpSocket::send(const void* data, size_t size) {
         
         if (sent == SOCKET_ERROR) {
             std::string error = getLastError();
-            std::cerr << "❌ 发送数据失败: " << error << std::endl;
+            std::cerr << "发送数据失败: " << error << std::endl;
             
             if (onError_) {
                 onError_("发送数据失败: " + error);
@@ -389,12 +390,25 @@ bool TcpSocket::waitForData(std::chrono::milliseconds timeout) {
 std::string TcpSocket::getLastError() const {
 #ifdef _WIN32
     int errorCode = WSAGetLastError();
-    char* msg = nullptr;
-    FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM,
-                   nullptr, errorCode, 0, (char*)&msg, 0, nullptr);
+    wchar_t* msg = nullptr;
+    FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM,
+                   nullptr, errorCode, 0, (wchar_t*)&msg, 0, nullptr);
     
-    std::string result = msg ? msg : "Unknown error";
-    if (msg) LocalFree(msg);
+    std::string result;
+    if (msg) {
+        // 将宽字符转换为UTF-8
+        int utf8_len = WideCharToMultiByte(CP_UTF8, 0, msg, -1, nullptr, 0, nullptr, nullptr);
+        if (utf8_len > 0) {
+            std::vector<char> utf8_str(utf8_len);
+            WideCharToMultiByte(CP_UTF8, 0, msg, -1, utf8_str.data(), utf8_len, nullptr, nullptr);
+            result = utf8_str.data();
+        } else {
+            result = "Unknown error";
+        }
+        LocalFree(msg);
+    } else {
+        result = "Unknown error";
+    }
     return result;
 #else
     return std::string(strerror(errno));

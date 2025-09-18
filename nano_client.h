@@ -87,7 +87,7 @@ void NanoClient::request(const std::string& route,
             ResponseType resp = response.get<ResponseType>();
             callback(resp);
         } catch (const std::exception& e) {
-            std::cerr << "❌ 响应解析失败: " << e.what() << std::endl;
+            std::cerr << "响应解析失败: " << e.what() << std::endl;
         }
     });
     

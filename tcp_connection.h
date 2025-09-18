@@ -4,10 +4,8 @@
 #include "tcp_socket.h"
 #include <memory>
 #include <atomic>
-#include <thread>
 #include <vector>
 #include <functional>
-#include <span>
 
 /**
  * @brief TCP网络连接管理类
@@ -48,10 +46,14 @@ public:
     bool performHandshake();
     void sendHeartbeat();
     
+    // 握手状态查询
+    bool isHandshakeCompleted() const noexcept;
+    
 private:
     // 消息处理
     void processMessageBuffer();
     void onDataReceived(const std::vector<uint8_t>& data);
+    void handleHandshakeResponse(const std::vector<uint8_t>& data);
     
 private:
     // TCP Socket
@@ -60,6 +62,9 @@ private:
     uint16_t port_;
     std::atomic<bool> connected_{false};
     std::atomic<bool> running_{false};
+    
+    // nano协议握手状态
+    std::atomic<bool> handshakeCompleted_{false};
     
     // 消息缓冲区
     std::vector<uint8_t> messageBuffer_;

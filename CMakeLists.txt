@@ -31,8 +31,29 @@ set(CLIENT_SOURCES
 # Create main executable
 add_executable(fastgox_client ${CLIENT_SOURCES})
 
-# Compile options
-foreach(TARGET fastgox_client)
+# Create example executables
+set(CORE_SOURCES
+    nano_client.cpp
+    protocol.cpp
+    tcp_socket.cpp
+    tcp_connection.cpp
+    message_handler.cpp
+)
+
+# Basic client example
+add_executable(basic_client 
+    examples/basic_client.cpp
+    ${CORE_SOURCES}
+)
+
+# Simple test example  
+add_executable(simple_test
+    examples/simple_test.cpp
+    ${CORE_SOURCES}
+)
+
+# Compile options for all targets
+foreach(TARGET fastgox_client basic_client simple_test)
     target_compile_options(${TARGET} PRIVATE
         $<$<CXX_COMPILER_ID:MSVC>:/W3>
         $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:-Wall -Wextra>

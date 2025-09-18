@@ -126,3 +126,9 @@ inline void MessageHandler::serializeToJson(json& j, const BasicResponse& obj) {
     j["code"] = obj.code;
     j["message"] = obj.message;
 }
+
+// nlohmann::json 类型的序列化（直接使用输入的json对象）
+template<>
+inline void MessageHandler::serializeToJson(json& j, const json& obj) {
+    j = obj;  // 直接赋值
+}

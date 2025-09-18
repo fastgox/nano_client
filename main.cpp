@@ -3,8 +3,19 @@
 #include <string>
 #include <thread>
 #include <chrono>
+#ifdef _WIN32
+#include <windows.h>
+#include <io.h>
+#include <fcntl.h>
+#endif
 
 int main() {
+#ifdef _WIN32
+    // 设置Windows控制台UTF-8编码
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+#endif
+
     std::cout << "nano协议客户端" << std::endl;
     
     // 创建客户端实例
